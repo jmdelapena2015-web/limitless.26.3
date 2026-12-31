@@ -38,6 +38,20 @@ jobs:
         run: |
           mkdir -p run && echo eula=true > run/eula.txt
           printf 'online-mode=false\nlevel-type=minecraft\\:flat\n' > run/server.properties
-          (sleep 150; echo "limitless maxEnchantmentLevel 1000"; sleep 5; echo "enchant @a mending"; echo "summon villager 0 -60 0"; echo "limitless"; sleep 10; echo stop) | timeout 300 gradle runServer --console=plain 2>&1 | tee server.log || true
+          : > server.log
+          (
+            for i in $(seq 120); do grep -q 'Done (' server.log && break; sleep 2; done
+            for c in 'forceload add 0 0' 'limitless maxEnchantmentLevel 1000' \
+              'summon minecraft:armor_stand 0 100 0 {NoGravity:1b,Tags:["t"],equipment:{mainhand:{id:"minecraft:diamond_pickaxe"}}}' \
+              'enchant @e[tag=t] minecraft:mending 500' \
+              'enchant @e[tag=t] minecraft:fortune 3' \
+              'enchant @e[tag=t] minecraft:silk_touch 1' \
+              'enchant @e[tag=t] minecraft:sharpness 1' \
+              'data get entity @e[tag=t,limit=1] equipment' \
+              'summon minecraft:villager 0 100 0 {NoAI:1b,NoGravity:1b,Tags:["v"],VillagerData:{profession:"minecraft:librarian",level:1,type:"minecraft:plains"}}' \
+              'data get entity @e[tag=v,limit=1]' 'limitless'; do sleep 3; echo "$c"; done
+            sleep 10; echo stop
+          ) | timeout 400 gradle runServer --console=plain > server.log 2>&1 || true
+          cat server.log
           grep -q 'Done (' server.log
           ! grep -E 'Mixin apply.*failed|InvalidInjectionException|MixinTransformerError|Incompatible mods' server.log
